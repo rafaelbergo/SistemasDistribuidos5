@@ -9,9 +9,12 @@ const GATEWAY = process.env.VITE_GATEWAY_URL ?? 'http://localhost:5059'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Proxy /api to the gateway so the browser talks same-origin in dev
-    // (avoids CORS). SSE streams are forwarded as-is.
     proxy: {
+      '/graphql': {
+        target: GATEWAY,
+        changeOrigin: true,
+        ws: true,
+      },
       '/api': {
         target: GATEWAY,
         changeOrigin: true,
