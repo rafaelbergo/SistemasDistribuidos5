@@ -11,14 +11,11 @@ using HotChocolate.Subscriptions;
 
 namespace MS.Principal.Services;
 
-// Consumes every order status event from Estoque, Pagamento and Entrega and
-// forwards it to the order's client through the SSE hub.
 public class PedidoEventosConsumerService : BackgroundService
 {
     private readonly IConnection _connection;
     private readonly SignatureService _signatureService;
     private readonly KeyConfig _keyConfig;
-    private readonly PedidoEventosHub _hub;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ITopicEventSender _topicEventSender;
 
@@ -33,12 +30,11 @@ public class PedidoEventosConsumerService : BackgroundService
         "promocao.gerada"
     ];
 
-    public PedidoEventosConsumerService(IConnection connection, SignatureService signatureService, KeyConfig keyConfig, PedidoEventosHub hub, IServiceScopeFactory scopeFactory, ITopicEventSender topicEventSender)
+    public PedidoEventosConsumerService(IConnection connection, SignatureService signatureService, KeyConfig keyConfig, IServiceScopeFactory scopeFactory, ITopicEventSender topicEventSender)
     {
         _connection = connection;
         _signatureService = signatureService;
         _keyConfig = keyConfig;
-        _hub = hub;
         _scopeFactory = scopeFactory;
         _topicEventSender = topicEventSender;
     }
@@ -132,8 +128,6 @@ public class PedidoEventosConsumerService : BackgroundService
             var pendente = message.Content;
             var evento = new PedidoStatusEvento(pendente.PedidoId, "pagamento_pendente", "Aguardando pagamento", pendente.CheckoutUrl, message.Timestamp);
 
-            _hub.Publicar(pendente.ClienteId, evento);
-
             await _topicEventSender.SendAsync(pendente.ClienteId, evento);
         }
         else
@@ -154,8 +148,6 @@ public class PedidoEventosConsumerService : BackgroundService
 
             var pedido = message.Content;
             var evento = new PedidoStatusEvento(pedido.Id, status, mensagem, null, message.Timestamp);
-
-            _hub.Publicar(pedido.ClienteId, evento);
 
             await _topicEventSender.SendAsync(pedido.ClienteId, evento);
 

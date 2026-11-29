@@ -53,7 +53,7 @@ export default function App() {
 
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-5xl px-4 py-4 text-xs text-slate-400">
-          Frontend React · comunica com o API Gateway (MS.Principal) via REST + SSE.
+          Frontend React · comunica com o API Gateway (MS.Principal) via GraphQL.
         </div>
       </footer>
     </div>

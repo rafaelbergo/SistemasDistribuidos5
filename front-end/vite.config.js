@@ -1,24 +1,23 @@
+
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
-// The gateway (MS.Principal) address used by the dev proxy.
-const GATEWAY = process.env.VITE_GATEWAY_URL ?? 'http://localhost:5059'
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const GATEWAY = env.VITE_GATEWAY_URL || 'https://localhost:7285'
 
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  server: {
-    proxy: {
-      '/graphql': {
-        target: GATEWAY,
-        changeOrigin: true,
-        ws: true,
-      },
-      '/api': {
-        target: GATEWAY,
-        changeOrigin: true,
+  return {
+    plugins: [react(), tailwindcss()],
+    server: {
+      proxy: {
+        '/graphql': {
+          target: GATEWAY,
+          changeOrigin: true,
+          ws: true,
+          secure: false,
+        },
       },
     },
-  },
+  }
 })

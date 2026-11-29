@@ -1,4 +1,4 @@
-// Reserve a tab during the click, before the asynchronous order/SSE round trip.
+// Reserve a tab during the click, before the asynchronous order/GraphQL Subscription round trip.
 export function reservarCheckout(browser = window) {
   let aba
   try {

@@ -4,7 +4,7 @@ const ClienteContext = createContext(null)
 const STORAGE_KEY = 'ecommerce.cliente'
 
 // Holds the client identifier (e-mail) used to create orders and to open the
-// per-client SSE stream. Persisted so it survives reloads.
+// per-client GraphQL Subscription. Persisted so it survives reloads.
 export function ClienteProvider({ children }) {
   const [clienteId, setClienteId] = useState(() => {
     try {

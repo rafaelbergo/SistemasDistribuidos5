@@ -31,7 +31,6 @@ var rabbitConnection = await factory.CreateConnectionAsync();
 builder.Services.AddSingleton(rabbitConnection);
 builder.Services.AddScoped<RabbitMqPublisher>();
 
-builder.Services.AddSingleton<PedidoEventosHub>();
 builder.Services.AddHostedService<PedidoEventosConsumerService>();
 
 builder.Services.AddHttpClient<EstoqueGraphQLClient>(client =>
@@ -49,8 +48,6 @@ builder.Services.AddCors(options =>
               .AllowCredentials();
     });
 });
-
-builder.Services.AddControllers();
 
 builder.AddGraphQL()
     .AddQueryType<ProdutosQuery>()
@@ -75,8 +72,6 @@ app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
 
 app.UseAuthorization();
-
-app.MapControllers();
 
 app.UseWebSockets();
 

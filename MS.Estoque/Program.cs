@@ -33,8 +33,6 @@ builder.Services.AddSingleton(new EstoqueManager(inventoryFilePath));
 
 builder.Services.AddHostedService<EstoqueConsumerService>();
 
-builder.Services.AddControllers();
-
 builder.AddGraphQL().AddQueryType<ProdutosQuery>();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -52,8 +50,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseAuthorization();
-
-app.MapControllers();
 
 app.MapGraphQL();
 

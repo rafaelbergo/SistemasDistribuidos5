@@ -1,4 +1,4 @@
-// Maps the order-status values sent over SSE to user-facing labels and styles.
+// Maps the order-status values received through GraphQL Subscriptions to user-facing labels and styles.
 // The gateway forwards every state change it consumes from the backend
 // microservices (Estoque, Pagamento, Entrega) to the connected client.
 export const STATUS_LABELS = {
