@@ -1,50 +1,150 @@
-import { useState } from 'react'
-import { registrarInteresse, cancelarInteresse } from '../api/client'
+
+import { useEffect, useState } from 'react'
+import {
+  registrarInteresse,
+  cancelarInteresse,
+  graphqlSubscriptionClient,
+} from '../api/graphql'
 import { useCliente } from '../context/ClienteContext'
 import { isEmailValido } from '../utils/validation'
 
-// Categorias de promoção publicadas pelo MS.Promocoes (routing keys
-// promocao.categoria.A | .B | .C). Os exemplos são ilustrativos.
+// Categorias publicadas pelo MS.Promocoes.
 const CATEGORIAS = [
   { id: 'A', nome: 'Eletrônicos', exemplo: 'Smartphone, Notebook, Monitor, Smart TV' },
   { id: 'B', nome: 'Periféricos & Áudio', exemplo: 'Fone, Teclado, Mouse, Headset' },
   { id: 'C', nome: 'Móveis & Escritório', exemplo: 'Cadeira, Mesa, Suporte, Luminária' },
 ]
 
+const SUBSCRIPTION_PROMOCAO = `
+  subscription PromocaoNova($categoria: String!) {
+    promocaoNova(categoria: $categoria) {
+      id
+      categoria
+      produto
+      descontoPercentual
+      descricao
+      data
+    }
+  }
+`
+
+function formatarData(data) {
+  if (!data) return ''
+
+  const dataFormatada = new Date(data)
+
+  return Number.isNaN(dataFormatada.getTime())
+    ? ''
+    : dataFormatada.toLocaleString('pt-BR')
+}
+
 export default function Promocoes() {
   const { clienteId, setClienteId } = useCliente()
+
   const [email, setEmail] = useState(clienteId)
   const [categorias, setCategorias] = useState([])
   const [enviando, setEnviando] = useState(false)
-  const [feedback, setFeedback] = useState(null) // { tipo: 'ok'|'erro', msg }
+  const [feedback, setFeedback] = useState(null)
+
+  const [promocoes, setPromocoes] = useState([])
+  const [erroSubscription, setErroSubscription] = useState(null)
+
+  // Gera uma chave estável para controlar as subscriptions.
+  const categoriasKey = [...categorias].sort().join(',')
+
+  // Abre uma subscription para cada categoria selecionada.
+  useEffect(() => {
+    if (!categoriasKey) return undefined
+
+    setErroSubscription(null)
+
+    const categoriasSelecionadas = categoriasKey.split(',')
+
+    const cancelamentos = categoriasSelecionadas.map((categoria) =>
+      graphqlSubscriptionClient.subscribe(
+        {
+          query: SUBSCRIPTION_PROMOCAO,
+          variables: { categoria },
+        },
+        {
+          next: ({ data, errors }) => {
+            if (errors?.length) {
+              setErroSubscription(
+                errors.map((erro) => erro.message).join('; '),
+              )
+              return
+            }
+
+            const promocao = data?.promocaoNova
+
+            if (promocao) {
+              setPromocoes((anteriores) => [
+                promocao,
+                ...anteriores.filter((p) => p.id !== promocao.id),
+              ].slice(0, 30))
+            }
+          },
+
+          error: (erro) => {
+            const mensagem = Array.isArray(erro)
+              ? erro.map((e) => e.message).join('; ')
+              : erro?.message ?? 'Erro na conexão GraphQL.'
+
+            setErroSubscription(mensagem)
+          },
+        },
+      ),
+    )
+
+    return () => {
+      cancelamentos.forEach((cancelar) => cancelar())
+    }
+  }, [categoriasKey])
 
   function toggleCategoria(id) {
     setCategorias((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
+      prev.includes(id)
+        ? prev.filter((c) => c !== id)
+        : [...prev, id],
     )
   }
 
   async function inscrever() {
     setFeedback(null)
+
     const mail = email.trim().toLowerCase()
+
     if (!isEmailValido(mail)) {
-      setFeedback({ tipo: 'erro', msg: 'Informe um e-mail válido (ex.: cliente@email.com).' })
+      setFeedback({
+        tipo: 'erro',
+        msg: 'Informe um e-mail válido (ex.: cliente@email.com).',
+      })
       return
     }
+
     if (categorias.length === 0) {
-      setFeedback({ tipo: 'erro', msg: 'Selecione ao menos uma categoria.' })
+      setFeedback({
+        tipo: 'erro',
+        msg: 'Selecione ao menos uma categoria.',
+      })
       return
     }
 
     setEnviando(true)
+
     try {
-      const resposta = await registrarInteresse({ email: mail, categorias })
+      const resposta = await registrarInteresse({
+        email: mail,
+        categorias,
+      })
+
       setEmail(resposta.email)
       setCategorias(resposta.categorias)
       setClienteId(mail)
+
       setFeedback({
         tipo: 'ok',
-        msg: `Solicitação de inscrição/atualização enviada para ${resposta.email} nas categorias ${resposta.categorias.join(', ')}.`,
+        msg: `Inscrição enviada para ${resposta.email} nas categorias ${resposta.categorias.join(', ')}.`,
       })
     } catch (e) {
       setFeedback({ tipo: 'erro', msg: e.message })
@@ -55,17 +155,27 @@ export default function Promocoes() {
 
   async function cancelar() {
     setFeedback(null)
+
     const mail = email.trim().toLowerCase()
+
     if (!isEmailValido(mail)) {
-      setFeedback({ tipo: 'erro', msg: 'Informe um e-mail válido para cancelar.' })
+      setFeedback({
+        tipo: 'erro',
+        msg: 'Informe um e-mail válido para cancelar.',
+      })
       return
     }
 
     setEnviando(true)
+
     try {
-      await cancelarInteresse(mail)
+      const resposta = await cancelarInteresse(mail)
+
       setCategorias([])
-      setFeedback({ tipo: 'ok', msg: `Solicitação de cancelamento enviada para ${mail}.` })
+      setFeedback({
+        tipo: 'ok',
+        msg: resposta.mensagem,
+      })
     } catch (e) {
       setFeedback({ tipo: 'erro', msg: e.message })
     } finally {
@@ -76,28 +186,41 @@ export default function Promocoes() {
   return (
     <section>
       <h2 className="mb-1 text-lg font-semibold">Promoções</h2>
+
       <p className="mb-4 text-sm text-slate-500">
         Cadastre seu e-mail e escolha as categorias de interesse para receber ofertas.
       </p>
 
+      {/* Formulário de inscrição */}
       <div className="max-w-xl rounded-lg border border-slate-200 bg-white p-4">
-        <label htmlFor="promo-email" className="block text-sm font-medium text-slate-700">
+        <label
+          htmlFor="promo-email"
+          className="block text-sm font-medium text-slate-700"
+        >
           E-mail
         </label>
+
         <input
           id="promo-email"
           type="email"
           value={email}
-          onChange={(e) => { setEmail(e.target.value); setFeedback(null) }}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setFeedback(null)
+          }}
           disabled={enviando}
           placeholder="cliente@email.com"
           className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
         />
 
-        <p className="mt-4 mb-2 text-sm font-medium text-slate-700">Categorias de interesse</p>
+        <p className="mt-4 mb-2 text-sm font-medium text-slate-700">
+          Categorias de interesse
+        </p>
+
         <div className="grid gap-2 sm:grid-cols-3">
           {CATEGORIAS.map((cat) => {
             const marcada = categorias.includes(cat.id)
+
             return (
               <button
                 key={cat.id}
@@ -115,12 +238,15 @@ export default function Promocoes() {
                   <span className="font-medium">{cat.nome}</span>
                   <span
                     className={`flex h-5 w-5 items-center justify-center rounded border text-xs ${
-                      marcada ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'
+                      marcada
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-300'
                     }`}
                   >
                     {marcada ? '✓' : ''}
                   </span>
                 </span>
+
                 <span className="mt-1 block text-xs text-slate-500">
                   Categoria {cat.id} · {cat.exemplo}
                 </span>
@@ -150,6 +276,7 @@ export default function Promocoes() {
           >
             {enviando ? 'Enviando…' : 'Inscrever / atualizar'}
           </button>
+
           <button
             type="button"
             onClick={cancelar}
@@ -158,6 +285,57 @@ export default function Promocoes() {
           >
             Cancelar inscrição
           </button>
+        </div>
+      </div>
+
+      {/* Promoções recebidas via GraphQL Subscription */}
+      <div className="mt-6">
+        <h3 className="mb-3 text-lg font-semibold">
+          Ofertas recebidas em tempo real
+        </h3>
+
+        {categorias.length === 0 && (
+          <p className="text-sm text-slate-500">
+            Selecione categorias para acompanhar novas promoções.
+          </p>
+        )}
+
+        {erroSubscription && (
+          <p className="mb-3 rounded-md bg-red-50 p-3 text-sm text-red-700">
+            Erro na comunicação em tempo real: {erroSubscription}
+          </p>
+        )}
+
+        {categorias.length > 0 && promocoes.length === 0 && (
+          <p className="text-sm text-slate-500">
+            Aguardando novas promoções nas categorias selecionadas.
+          </p>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {promocoes.map((promocao) => (
+            <article
+              key={promocao.id}
+              className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <h4 className="font-semibold">{promocao.produto}</h4>
+
+                <span className="rounded bg-green-100 px-2 py-1 text-sm font-semibold text-green-800">
+                  {promocao.descontoPercentual}% OFF
+                </span>
+              </div>
+
+              <p className="mt-2 text-sm text-slate-600">
+                {promocao.descricao}
+              </p>
+
+              <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+                <span>Categoria {promocao.categoria}</span>
+                <span>{formatarData(promocao.data)}</span>
+              </div>
+            </article>
+          ))}
         </div>
       </div>
     </section>

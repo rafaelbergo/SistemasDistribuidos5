@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { criarPedido } from '../api/client'
+import { criarPedido } from '../api/graphql'
 import { useCart } from '../context/CartContext'
 import { useCliente } from '../context/ClienteContext'
 import { usePedidos } from '../context/PedidosContext'

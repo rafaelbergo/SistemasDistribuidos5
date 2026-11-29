@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getCatalogo } from '../api/client'
+import { getCatalogo } from '../api/graphql'
 import { useCart } from '../context/CartContext'
 import { formatBRL } from '../utils/format'
 
