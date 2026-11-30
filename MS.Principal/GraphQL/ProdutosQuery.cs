@@ -1,10 +1,11 @@
-﻿using MS.Principal.Services;
+﻿using HotChocolate;
+using MS.Principal.Services;
 
 namespace MS.Principal.GraphQL;
 
 public class ProdutosQuery
 {
-    public async Task<List<ProdutoGraphQL>> GetProdutosDisponiveis(EstoqueGraphQLClient estoqueClient, CancellationToken ct)
+    public async Task<List<ProdutoGraphQL>> GetProdutosDisponiveis([Service] EstoqueGraphQLClient estoqueClient, CancellationToken ct)
     {
         var produtos = await estoqueClient.GetProdutosDisponiveisAsync(ct);
 

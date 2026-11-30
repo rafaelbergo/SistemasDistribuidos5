@@ -14,4 +14,5 @@
   </Folder>
   <Project Path="Foundation/Foundation.csproj" />
   <Project Path="MS.Principal/MS.Principal.csproj" Id="6b8f028e-e45d-4b18-9da0-3183d00cb7d4" />
+  <Project Path="Testes/Testes.csproj" />
 </Solution>

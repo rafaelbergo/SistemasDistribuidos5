@@ -42,12 +42,28 @@ export default function Promocoes() {
   const { clienteId, setClienteId } = useCliente()
 
   const [email, setEmail] = useState(clienteId)
-  const [categorias, setCategorias] = useState([])
+  const [categorias, setCategorias] = useState(() => {
+    try {
+      const salvo = localStorage.getItem('ecommerce.promocoes.categorias')
+      const parseado = salvo ? JSON.parse(salvo) : []
+      return Array.isArray(parseado) ? parseado : []
+    } catch {
+      return []
+    }
+  })
   const [enviando, setEnviando] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
   const [promocoes, setPromocoes] = useState([])
   const [erroSubscription, setErroSubscription] = useState(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ecommerce.promocoes.categorias', JSON.stringify(categorias))
+    } catch {
+      /* storage indisponível — ignora */
+    }
+  }, [categorias])
 
   // Gera uma chave estável para controlar as subscriptions.
   const categoriasKey = [...categorias].sort().join(',')

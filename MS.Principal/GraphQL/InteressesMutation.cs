@@ -1,4 +1,5 @@
-﻿using Foundation.Models;
+﻿using HotChocolate;
+using Foundation.Models;
 using Foundation.Services;
 
 namespace MS.Principal.GraphQL;
@@ -7,7 +8,7 @@ public partial class PedidosMutation
 {
     public async Task<InteresseGraphQLResponse> RegistrarInteresse(
         InteressePromocaoRequest input,
-        RabbitMqPublisher rabbitPublisher)
+        [Service] RabbitMqPublisher rabbitPublisher)
     {
         InteressePromocao interesse;
 
@@ -51,7 +52,7 @@ public partial class PedidosMutation
 
     public async Task<InteresseGraphQLResponse> CancelarInteresse(
         string email,
-        RabbitMqPublisher rabbitPublisher)
+        [Service] RabbitMqPublisher rabbitPublisher)
     {
         InteressePromocao interesse;
 

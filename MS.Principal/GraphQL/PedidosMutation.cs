@@ -1,4 +1,5 @@
-﻿using Foundation.Models;
+﻿using HotChocolate;
+using Foundation.Models;
 using Foundation.Services;
 using MS.Principal.Services;
 
@@ -6,7 +7,11 @@ namespace MS.Principal.GraphQL;
 
 public partial class PedidosMutation
 {
-    public async Task<PedidoGraphQLResponse> CriarPedido(PedidoRequest input, EstoqueGraphQLClient estoqueClient, RabbitMqPublisher rabbitPublisher, CancellationToken ct)
+    public async Task<PedidoGraphQLResponse> CriarPedido(
+        PedidoRequest input,
+        [Service] EstoqueGraphQLClient estoqueClient,
+        [Service] RabbitMqPublisher rabbitPublisher,
+        CancellationToken ct)
     {
         if (input.Itens == null || !input.Itens.Any())
         {

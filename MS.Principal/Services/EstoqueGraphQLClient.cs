@@ -53,7 +53,7 @@ public class EstoqueGraphQLClient
         return response?.Produto;
     }
 
-    private async Task<TData?> ExecutarQueryAsync<TData>(string query, CancellationToken ct, object? variables = null)
+    private async Task<TData?> ExecutarQueryAsync<TData>(string query, CancellationToken ct, object? variables = null) where TData : class
     {
         var request = new
         {
@@ -74,7 +74,7 @@ public class EstoqueGraphQLClient
             throw new InvalidOperationException($"Erro GraphQL no MS Estoque: {mensagem}");
         }
 
-        if (result.Data == null)
+        if (result == null || result.Data == null)
         {
             throw new InvalidOperationException("O MS Estoque retornou uma resposta GraphQL sem dados.");
         }

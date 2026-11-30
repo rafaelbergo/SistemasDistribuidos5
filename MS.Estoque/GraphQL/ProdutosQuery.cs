@@ -5,7 +5,7 @@ using HotChocolate;
 
 public class ProdutosQuery
 {
-    public List<ProdutoGraphQL> GetProdutosDisponiveis(EstoqueManager estoqueManager)
+    public List<ProdutoGraphQL> GetProdutosDisponiveis([Service] EstoqueManager estoqueManager)
     {
         lock (estoqueManager.InventoryLock)
         {
@@ -23,7 +23,7 @@ public class ProdutosQuery
         }
     }
 
-    public ProdutoGraphQL? GetProduto(string id, EstoqueManager estoqueManager)
+    public ProdutoGraphQL? GetProduto(string id, [Service] EstoqueManager estoqueManager)
     {
         lock (estoqueManager.InventoryLock)
         {

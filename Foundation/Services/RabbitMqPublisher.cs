@@ -19,7 +19,7 @@ public class RabbitMqPublisher
         _keyConfig = keyConfig;
     }
 
-    public async Task PublishEventAsync<T>(T conteudo, string routingKey, string exchange = "eCommerce")
+    public virtual async Task PublishEventAsync<T>(T conteudo, string routingKey, string exchange = "eCommerce")
     {
         await using var channel = await _connection.CreateChannelAsync(
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true));
