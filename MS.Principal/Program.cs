@@ -53,6 +53,7 @@ builder.AddGraphQL()
     .AddQueryType<ProdutosQuery>()
     .AddMutationType<PedidosMutation>()
     .AddSubscriptionType<PedidoSubscriptions>()
+    .AddType<PromocaoType>()
     .AddInMemorySubscriptions();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi

@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Path = System.IO.Path;
 using HotChocolate.Subscriptions;
+using MS.Principal.GraphQL;
 
 namespace MS.Principal.Services;
 
@@ -112,9 +113,11 @@ public class PedidoEventosConsumerService : BackgroundService
                 return;
             }
 
-            await _topicEventSender.SendAsync($"promocao.{promocao.Categoria}", promocao);
+            // Deliver only to consumers whose registered interests include this category.
+            foreach (string email in promocao.Destinatarios.Distinct(StringComparer.OrdinalIgnoreCase))
+                await _topicEventSender.SendAsync(SubscriptionTopics.Promocao(email), promocao);
 
-            Console.WriteLine($"[MS.Principal] Promoção recebida: {promocao.Produto} - Categoria {promocao.Categoria}");
+            Console.WriteLine($"[MS.Principal] Promoção recebida: {promocao.Produto} - Categoria {promocao.Categoria} - {promocao.Destinatarios.Count} destinatário(s)");
 
             return;
         }
@@ -128,7 +131,7 @@ public class PedidoEventosConsumerService : BackgroundService
             var pendente = message.Content;
             var evento = new PedidoStatusEvento(pendente.PedidoId, "pagamento_pendente", "Aguardando pagamento", pendente.CheckoutUrl, message.Timestamp);
 
-            await _topicEventSender.SendAsync(pendente.ClienteId, evento);
+            await _topicEventSender.SendAsync(SubscriptionTopics.Pedido(pendente.ClienteId), evento);
         }
         else
         {
@@ -149,7 +152,7 @@ public class PedidoEventosConsumerService : BackgroundService
             var pedido = message.Content;
             var evento = new PedidoStatusEvento(pedido.Id, status, mensagem, null, message.Timestamp);
 
-            await _topicEventSender.SendAsync(pedido.ClienteId, evento);
+            await _topicEventSender.SendAsync(SubscriptionTopics.Pedido(pedido.ClienteId), evento);
 
             // Refused payment cancels the order, so MS.Estoque releases the reserved items
             if (routingKey == "pagamento.recusado")

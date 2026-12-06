@@ -143,6 +143,9 @@ Promocao GenerateRandomPromotion(string? selectedCategory = null)
 
 async Task PublishPromotionAsync(Promocao promocao)
 {
+    // Only consumers with a registered interest in this category receive it.
+    promocao.Destinatarios = [.. interessesStore.ListarDestinatarios(promocao.Categoria)];
+
     string routingKey = $"promocao.categoria.{promocao.Categoria}";
     string contentJson = JsonSerializer.Serialize(promocao);
     string signature = signatureService.SignText(contentJson, privateKeyPath);
@@ -171,4 +174,5 @@ async Task PublishPromotionAsync(Promocao promocao)
     Console.WriteLine($"  Routing Key: {routingKey}");
     Console.WriteLine($"  Produto: {promocao.Produto} | Categoria: {promocao.Categoria} | Desconto: {promocao.DescontoPercentual}%");
     Console.WriteLine($"  Descrição: {promocao.Descricao}");
+    Console.WriteLine($"  Destinatários interessados: {promocao.Destinatarios.Count}");
 }

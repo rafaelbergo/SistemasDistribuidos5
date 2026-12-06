@@ -16,6 +16,7 @@ public class SubscriptionTests
         services.AddGraphQL()
             .AddQueryType<DummyQuery>()
             .AddSubscriptionType<PedidoSubscriptions>()
+            .AddType<PromocaoType>()
             .AddInMemorySubscriptions();
 
         var sp = services.BuildServiceProvider();
@@ -67,10 +68,10 @@ public class SubscriptionTests
         await Task.Delay(200);
 
         // Dispara evento para outro cliente (não deve ser recebido)
-        await sender.SendAsync(outroCliente, new PedidoStatusEvento("PED-OUTRO", "estoque_confirmado", "Ok", null, DateTime.UtcNow));
+        await sender.SendAsync(SubscriptionTopics.Pedido(outroCliente), new PedidoStatusEvento("PED-OUTRO", "estoque_confirmado", "Ok", null, DateTime.UtcNow));
 
         // Dispara evento para o cliente inscrito (deve ser recebido)
-        await sender.SendAsync(clienteAlvo, new PedidoStatusEvento("PED-123", "estoque_confirmado", "Reservado", null, DateTime.UtcNow));
+        await sender.SendAsync(SubscriptionTopics.Pedido(clienteAlvo), new PedidoStatusEvento("PED-123", "estoque_confirmado", "Reservado", null, DateTime.UtcNow));
 
         await consumeTask;
 
@@ -79,14 +80,14 @@ public class SubscriptionTests
     }
 
     [Fact]
-    public async Task PromocaoSubscription_FiltraPorCategoriaInscrita()
+    public async Task PromocaoSubscription_EntregaApenasAoConsumidorInteressado()
     {
         var (_, executor, sender) = await CreateGraphQLSubscriptionEnvironment();
 
-        // Cliente inscrito apenas na categoria A
+        // Consumidor cujo interesse registrado (no MS.Promocoes) é a categoria A
         var result = await executor.ExecuteAsync(@"
             subscription {
-                promocaoNova(categoria: ""A"") {
+                promocaoNova(email: ""maria@utfpr.edu.br"") {
                     id
                     categoria
                     produto
@@ -117,8 +118,8 @@ public class SubscriptionTests
 
         await Task.Delay(200);
 
-        // Publica promoção da Categoria B (não deve ser entregue à subscription de A)
-        await sender.SendAsync("promocao.B", new Promocao
+        // Promoção B tem outro destinatário (não deve ser entregue a maria)
+        await sender.SendAsync(SubscriptionTopics.Promocao("joao@utfpr.edu.br"), new Promocao
         {
             Id = "P-B",
             Categoria = "B",
@@ -126,8 +127,8 @@ public class SubscriptionTests
             DescontoPercentual = 15m
         });
 
-        // Publica promoção da Categoria A (deve ser entregue)
-        await sender.SendAsync("promocao.A", new Promocao
+        // Promoção A tem maria como destinatária (deve ser entregue)
+        await sender.SendAsync(SubscriptionTopics.Promocao("Maria@UTFPR.edu.br"), new Promocao
         {
             Id = "P-A",
             Categoria = "A",
@@ -139,6 +140,20 @@ public class SubscriptionTests
 
         Assert.Single(promocoesRecebidas);
         Assert.Equal("Notebook Gamer", promocoesRecebidas[0]);
+    }
+
+    [Fact]
+    public async Task PromocaoSubscription_NaoExpoeListaDeDestinatarios()
+    {
+        var (_, executor, _) = await CreateGraphQLSubscriptionEnvironment();
+
+        var result = await executor.ExecuteAsync(@"
+            subscription {
+                promocaoNova(email: ""maria@utfpr.edu.br"") { destinatarios }
+            }
+        ");
+
+        Assert.NotNull(result.ExpectOperationResult().Errors);
     }
 
     public class DummyQuery

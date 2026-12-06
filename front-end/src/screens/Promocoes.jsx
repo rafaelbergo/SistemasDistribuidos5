@@ -16,8 +16,8 @@ const CATEGORIAS = [
 ]
 
 const SUBSCRIPTION_PROMOCAO = `
-  subscription PromocaoNova($categoria: String!) {
-    promocaoNova(categoria: $categoria) {
+  subscription PromocaoNova($email: String!) {
+    promocaoNova(email: $email) {
       id
       categoria
       produto
@@ -65,22 +65,20 @@ export default function Promocoes() {
     }
   }, [categorias])
 
-  // Gera uma chave estável para controlar as subscriptions.
-  const categoriasKey = [...categorias].sort().join(',')
+  // E-mail inscrito: o servidor entrega apenas as promoções das categorias
+  // de interesse registradas para ele no MS.Promocoes.
+  const emailInscrito = isEmailValido(clienteId ?? '') ? clienteId.trim().toLowerCase() : ''
 
-  // Abre uma subscription para cada categoria selecionada.
   useEffect(() => {
-    if (!categoriasKey) return undefined
+    if (!emailInscrito) return undefined
 
     setErroSubscription(null)
 
-    const categoriasSelecionadas = categoriasKey.split(',')
-
-    const cancelamentos = categoriasSelecionadas.map((categoria) =>
+    const cancelamentos = [
       graphqlSubscriptionClient.subscribe(
         {
           query: SUBSCRIPTION_PROMOCAO,
-          variables: { categoria },
+          variables: { email: emailInscrito },
         },
         {
           next: ({ data, errors }) => {
@@ -110,12 +108,12 @@ export default function Promocoes() {
           },
         },
       ),
-    )
+    ]
 
     return () => {
       cancelamentos.forEach((cancelar) => cancelar())
     }
-  }, [categoriasKey])
+  }, [emailInscrito])
 
   function toggleCategoria(id) {
     setCategorias((prev) =>
