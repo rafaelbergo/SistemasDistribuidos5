@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   registrarInteresse,
   cancelarInteresse,
-  graphqlSubscriptionClient,
+  assinarPromocoes,
 } from '../api/graphql'
 import { useCliente } from '../context/ClienteContext'
 import { isEmailValido } from '../utils/validation'
@@ -14,19 +14,6 @@ const CATEGORIAS = [
   { id: 'B', nome: 'Periféricos & Áudio', exemplo: 'Fone, Teclado, Mouse, Headset' },
   { id: 'C', nome: 'Móveis & Escritório', exemplo: 'Cadeira, Mesa, Suporte, Luminária' },
 ]
-
-const SUBSCRIPTION_PROMOCAO = `
-  subscription PromocaoNova($email: String!) {
-    promocaoNova(email: $email) {
-      id
-      categoria
-      produto
-      descontoPercentual
-      descricao
-      data
-    }
-  }
-`
 
 function formatarData(data) {
   if (!data) return ''
@@ -74,45 +61,18 @@ export default function Promocoes() {
 
     setErroSubscription(null)
 
-    const cancelamentos = [
-      graphqlSubscriptionClient.subscribe(
-        {
-          query: SUBSCRIPTION_PROMOCAO,
-          variables: { email: emailInscrito },
-        },
-        {
-          next: ({ data, errors }) => {
-            if (errors?.length) {
-              setErroSubscription(
-                errors.map((erro) => erro.message).join('; '),
-              )
-              return
-            }
+    const cancelar = assinarPromocoes(emailInscrito, {
+      onPromocao: (promocao) => {
+        setPromocoes((anteriores) => [
+          promocao,
+          ...anteriores.filter((p) => p.id !== promocao.id),
+        ].slice(0, 30))
+      },
 
-            const promocao = data?.promocaoNova
+      onErro: (mensagem) => setErroSubscription(mensagem),
+    })
 
-            if (promocao) {
-              setPromocoes((anteriores) => [
-                promocao,
-                ...anteriores.filter((p) => p.id !== promocao.id),
-              ].slice(0, 30))
-            }
-          },
-
-          error: (erro) => {
-            const mensagem = Array.isArray(erro)
-              ? erro.map((e) => e.message).join('; ')
-              : erro?.message ?? 'Erro na conexão GraphQL.'
-
-            setErroSubscription(mensagem)
-          },
-        },
-      ),
-    ]
-
-    return () => {
-      cancelamentos.forEach((cancelar) => cancelar())
-    }
+    return cancelar
   }, [emailInscrito])
 
   function toggleCategoria(id) {

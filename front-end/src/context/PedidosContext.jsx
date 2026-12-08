@@ -10,7 +10,7 @@ import {
 
 import { useCliente } from './ClienteContext'
 import {
-  graphqlSubscriptionClient,
+  assinarStatusPedido,
   onGraphQLConnectionChange,
 } from '../api/graphql'
 
@@ -18,18 +18,6 @@ import { reservarCheckout } from '../utils/checkout'
 
 const PedidosContext = createContext(null)
 const STORAGE_KEY = 'ecommerce.pedidos'
-
-const SUBSCRIPTION_PEDIDO = `
-  subscription PedidoStatusAlterado($clienteId: String!) {
-    pedidoStatusAlterado(clienteId: $clienteId) {
-      pedidoId
-      status
-      mensagem
-      checkoutUrl
-      timestamp
-    }
-  }
-`
 
 function loadInitial() {
   try {
@@ -76,58 +64,34 @@ export function PedidosProvider({ children }) {
     const unsubscribeStatus = onGraphQLConnectionChange(setStatus)
 
     // Assina os eventos de status dos pedidos deste cliente.
-    const dispose = graphqlSubscriptionClient.subscribe(
-      {
-        query: SUBSCRIPTION_PEDIDO,
-        variables: {
-          clienteId,
-        },
-      },
-      {
-        next: ({ data, errors }) => {
-          if (errors?.length) {
-            console.error(
-              '[GraphQL] Erro na Subscription de pedidos:',
-              errors,
-            )
-            setStatus('error')
-            return
+    const dispose = assinarStatusPedido(clienteId, {
+      onEvento: (evento) => {
+        setReceived((prev) => {
+          const eventosAnteriores =
+            prev.clienteId === clienteId ? prev.events : []
+
+          return {
+            clienteId,
+            events: [
+              ...eventosAnteriores,
+              {
+                ...evento,
+                receivedAt: new Date().toISOString(),
+              },
+            ],
           }
-
-          const evento = data?.pedidoStatusAlterado
-
-          if (!evento) return
-
-          setReceived((prev) => {
-            const eventosAnteriores =
-              prev.clienteId === clienteId ? prev.events : []
-
-            return {
-              clienteId,
-              events: [
-                ...eventosAnteriores,
-                {
-                  ...evento,
-                  receivedAt: new Date().toISOString(),
-                },
-              ],
-            }
-          })
-        },
-
-        error: (error) => {
-          console.error(
-            '[GraphQL] Falha na Subscription de pedidos:',
-            error,
-          )
-          setStatus('error')
-        },
-
-        complete: () => {
-          setStatus('idle')
-        },
+        })
       },
-    )
+
+      onErro: (mensagem) => {
+        console.error('[GraphQL] Falha na Subscription de pedidos:', mensagem)
+        setStatus('error')
+      },
+
+      onFim: () => {
+        setStatus('idle')
+      },
+    })
 
     // Encerra a assinatura quando o cliente mudar ou o Provider desmontar.
     return () => {

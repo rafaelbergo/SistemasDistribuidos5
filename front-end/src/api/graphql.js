@@ -163,3 +163,75 @@ export const graphqlSubscriptionClient = createClient({
     error: () => notifyConnectionStatus('error'),
   },
 })
+
+// Junta as mensagens de erro do GraphQL (lista errors ou erro de conexão).
+function mensagemDeErro(erro) {
+  if (Array.isArray(erro)) return erro.map((e) => e.message).join('; ')
+  return erro?.message ?? 'Erro na conexão GraphQL.'
+}
+
+// Executa uma Subscription e entrega ao chamador só o campo de dados pedido.
+// Retorna a função que cancela a assinatura.
+function assinar(query, variables, campo, { onDados, onErro, onFim } = {}) {
+  return graphqlSubscriptionClient.subscribe(
+    { query, variables },
+    {
+      next: ({ data, errors }) => {
+        if (errors?.length) {
+          onErro?.(mensagemDeErro(errors))
+          return
+        }
+
+        const dados = data?.[campo]
+        if (dados) onDados?.(dados)
+      },
+      error: (erro) => onErro?.(mensagemDeErro(erro)),
+      complete: () => onFim?.(),
+    },
+  )
+}
+
+// Subscription: mudanças de status dos pedidos de um cliente.
+const SUBSCRIPTION_PEDIDO = `
+  subscription PedidoStatusAlterado($clienteId: String!) {
+    pedidoStatusAlterado(clienteId: $clienteId) {
+      pedidoId
+      status
+      mensagem
+      checkoutUrl
+      timestamp
+    }
+  }
+`
+
+export function assinarStatusPedido(clienteId, { onEvento, onErro, onFim } = {}) {
+  return assinar(
+    SUBSCRIPTION_PEDIDO,
+    { clienteId },
+    'pedidoStatusAlterado',
+    { onDados: onEvento, onErro, onFim },
+  )
+}
+
+// Subscription: promoções das categorias de interesse registradas para o e-mail.
+const SUBSCRIPTION_PROMOCAO = `
+  subscription PromocaoNova($email: String!) {
+    promocaoNova(email: $email) {
+      id
+      categoria
+      produto
+      descontoPercentual
+      descricao
+      data
+    }
+  }
+`
+
+export function assinarPromocoes(email, { onPromocao, onErro, onFim } = {}) {
+  return assinar(
+    SUBSCRIPTION_PROMOCAO,
+    { email },
+    'promocaoNova',
+    { onDados: onPromocao, onErro, onFim },
+  )
+}
